@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coordinate Converter — DMS ↔ Decimal</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --blue-900: #0a1628;
+    --blue-800: #0f2347;
+    --blue-700: #1a3a6e;
+    --blue-600: #1e4db7;
+    --blue-500: #2563eb;
+    --blue-400: #3b82f6;
+    --blue-300: #93c5fd;
+    --blue-200: #bfdbfe;
+    --blue-100: #dbeafe;
+    --blue-50:  #eff6ff;
+    --white: #ffffff;
+    --gray-50: #f8fafc;
+    --gray-100: #f1f5f9;
+    --gray-300: #cbd5e1;
+    --gray-400: #94a3b8;
+    --gray-600: #475569;
+    --gray-800: #1e293b;
+    --success: #059669;
+    --success-bg: #ecfdf5;
+    --warning: #d97706;
+  }
+
+  html { scroll-behavior: smooth; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--blue-50); color: var(--gray-800); min-height: 100vh; }
+
+  header {
+    background: var(--blue-800); padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px; border-bottom: 3px solid var(--blue-500);
+  }
+  .logo { display: flex; align-items: center; gap: 10px; color: var(--white); font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+  .logo-icon { width: 30px; height: 30px; border-radius: 8px; background: var(--blue-500); display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  .header-badge { font-size: 11px; font-weight: 500; background: rgba(255,255,255,0.12); color: var(--blue-200); padding: 3px 10px; border-radius: 20px; letter-spacing: 0.05em; }
+
+  .tab-bar { background: var(--white); border-bottom: 1px solid var(--blue-100); padding: 0 2rem; display: flex; }
+  .tab-btn {
+    padding: 0 1.5rem; height: 48px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+    background: none; border: none; cursor: pointer; color: var(--gray-400);
+    border-bottom: 3px solid transparent; margin-bottom: -1px;
+    transition: all 0.15s; display: flex; align-items: center; gap: 8px;
+  }
+  .tab-btn:hover { color: var(--blue-600); }
+  .tab-btn.active { color: var(--blue-600); border-bottom-color: var(--blue-500); }
+  .tab-pill { font-size: 11px; font-family: 'DM Mono', monospace; background: var(--blue-100); color: var(--blue-600); padding: 2px 7px; border-radius: 4px; }
+  .tab-btn.active .tab-pill { background: var(--blue-600); color: var(--white); }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  main { max-width: 860px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+
+  .page-title { font-size: 26px; font-weight: 600; color: var(--blue-800); margin-bottom: 0.35rem; }
+  .page-sub { font-size: 14px; color: var(--gray-400); margin-bottom: 2rem; line-height: 1.65; }
+  .page-sub code { font-family: 'DM Mono', monospace; background: var(--blue-100); color: var(--blue-600); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+
+  .card { background: var(--white); border-radius: 14px; border: 1px solid var(--blue-100); padding: 1.75rem; margin-bottom: 1.25rem; }
+  .card-title { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue-400); margin-bottom: 1rem; }
+
+  .drop-zone { border: 2px dashed var(--blue-300); border-radius: 12px; padding: 3rem 2rem; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--blue-50); }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--blue-500); background: var(--blue-100); }
+  .drop-zone input { display: none; }
+  .drop-icon { width: 52px; height: 52px; border-radius: 14px; background: var(--blue-100); display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 1rem; transition: background 0.2s; }
+  .drop-zone:hover .drop-icon { background: var(--blue-200); }
+  .drop-label { font-size: 16px; font-weight: 500; color: var(--blue-700); margin-bottom: 0.3rem; }
+  .drop-hint { font-size: 13px; color: var(--gray-400); }
+  .drop-hint span { display: inline-block; margin-top: 0.5rem; font-family: 'DM Mono', monospace; font-size: 12px; background: var(--blue-100); color: var(--blue-600); padding: 2px 8px; border-radius: 4px; }
+
+  .file-name-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--blue-50); border: 1px solid var(--blue-100); margin-top: 1rem; font-size: 13px; color: var(--gray-600); }
+  .file-name-bar strong { color: var(--blue-700); font-weight: 500; }
+
+  .status-strip { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; margin-bottom: 1rem; }
+  .status-strip.ok { background: var(--success-bg); color: var(--success); }
+  .status-strip.err { background: #fef2f2; color: #dc2626; }
+  .status-strip .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+  .stats-row { display: flex; gap: 10px; margin-bottom: 1.25rem; flex-wrap: wrap; }
+  .stat-box { flex: 1; min-width: 100px; background: var(--blue-50); border-radius: 10px; padding: 12px 14px; border: 1px solid var(--blue-100); }
+  .stat-val { font-size: 22px; font-weight: 600; color: var(--blue-700); }
+  .stat-lbl { font-size: 11px; color: var(--gray-400); margin-top: 2px; }
+
+  .table-scroll { overflow-x: auto; border-radius: 10px; border: 1px solid var(--blue-100); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 520px; }
+  thead tr { background: var(--blue-600); }
+  thead th { padding: 10px 12px; text-align: left; color: var(--white); font-weight: 500; font-size: 12px; letter-spacing: 0.04em; }
+  thead th:first-child { border-radius: 10px 0 0 0; }
+  thead th:last-child { border-radius: 0 10px 0 0; }
+  tbody tr { border-bottom: 1px solid var(--blue-50); transition: background 0.1s; }
+  tbody tr:hover { background: var(--blue-50); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td { padding: 9px 12px; color: var(--gray-800); }
+  .col-changed { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--blue-600); font-weight: 500; }
+  .col-orig { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--gray-400); }
+  .more-rows { text-align: center; padding: 10px; font-size: 12px; color: var(--gray-400); background: var(--gray-50); border-top: 1px solid var(--blue-50); }
+
+  .btn-row { display: flex; gap: 10px; align-items: center; margin-top: 1.25rem; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 20px; border-radius: 8px; border: none; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+  .btn-primary { background: var(--blue-600); color: var(--white); }
+  .btn-primary:hover { background: var(--blue-700); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-ghost { background: transparent; color: var(--gray-600); border: 1px solid var(--gray-300); }
+  .btn-ghost:hover { background: var(--gray-100); color: var(--gray-800); }
+
+  .legend { display: flex; gap: 1.5rem; flex-wrap: wrap; font-size: 12px; color: var(--gray-400); margin-top: 0.75rem; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  @media (max-width: 560px) {
+    header { padding: 0 1rem; }
+    .tab-bar { padding: 0 0.5rem; }
+    main { padding: 1.5rem 1rem 3rem; }
+    .tab-btn { padding: 0 0.75rem; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🌐</div>
+    Coordinate Converter
+  </div>
+  <div class="header-badge">Water Source Registry</div>
+</header>
+
+<div class="tab-bar">
+  <button class="tab-btn active" id="tabBtn1" onclick="switchTab(1)">
+    <span class="tab-pill">DMS → Dec</span> DMS to Decimal
+  </button>
+  <button class="tab-btn" id="tabBtn2" onclick="switchTab(2)">
+    <span class="tab-pill">Dec → DMS</span> Decimal to DMS
+  </button>
+</div>
+
+<!-- TAB 1: DMS TO DECIMAL -->
+<div id="tab1" class="tab-panel active">
+  <main>
+    <h1 class="page-title">DMS → Decimal Degrees</h1>
+    <p class="page-sub">
+      Upload an Excel file with columns: No · Name of Water User · Location of Water Source · Latitude · Longitude · Type of Water Source · Remarks.<br>
+      Latitude &amp; Longitude in <code>14-44-25.0</code> (deg‑min‑sec) format will be converted to decimal degrees like <code>14.740278</code>.
+    </p>
+    <div class="card">
+      <div class="card-title">Upload File</div>
+      <div class="drop-zone" id="dz1">
+        <input type="file" id="fi1" accept=".xlsx,.xls">
+        <div class="drop-icon">📂</div>
+        <div class="drop-label">Drop your Excel file here</div>
+        <div class="drop-hint">or click to browse<br><span>.xlsx &nbsp;/&nbsp; .xls</span></div>
+      </div>
+      <div id="fnBar1" style="display:none;" class="file-name-bar">📎 &nbsp;<strong id="fnText1"></strong></div>
+    </div>
+    <div id="result1" style="display:none;">
+      <div class="card">
+        <div class="card-title">Conversion Summary</div>
+        <div id="strip1" class="status-strip ok"><div class="dot"></div><span id="sText1"></span></div>
+        <div class="stats-row" id="stats1"></div>
+        <div class="table-scroll">
+          <table id="tbl1"><thead></thead><tbody></tbody></table>
+          <div class="more-rows" id="more1" style="display:none;"></div>
+        </div>
+        <div class="legend">
+          <span><span class="legend-dot" style="background:#2563eb;"></span> Converted decimal value</span>
+          <span><span class="legend-dot" style="background:#94a3b8;"></span> Original DMS</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="dl(1)">⬇ Download Converted Excel</button>
+          <button class="btn btn-ghost" onclick="rst(1)">Upload Another File</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- TAB 2: DECIMAL TO DMS -->
+<div id="tab2" class="tab-panel">
+  <main>
+    <h1 class="page-title">Decimal Degrees → DMS</h1>
+    <p class="page-sub">
+      Upload an Excel file with columns: No · Name of Water User · Location of Water Source · Latitude · Longitude · Type of Water Source · Remarks.<br>
+      Latitude &amp; Longitude as decimal numbers like <code>14.740278</code> will be converted to <code>14-44-25.0</code> (deg‑min‑sec) format.
+    </p>
+    <div class="card">
+      <div class="card-title">Upload File</div>
+      <div class="drop-zone" id="dz2">
+        <input type="file" id="fi2" accept=".xlsx,.xls">
+        <div class="drop-icon">📂</div>
+        <div class="drop-label">Drop your Excel file here</div>
+        <div class="drop-hint">or click to browse<br><span>.xlsx &nbsp;/&nbsp; .xls</span></div>
+      </div>
+      <div id="fnBar2" style="display:none;" class="file-name-bar">📎 &nbsp;<strong id="fnText2"></strong></div>
+    </div>
+    <div id="result2" style="display:none;">
+      <div class="card">
+        <div class="card-title">Conversion Summary</div>
+        <div id="strip2" class="status-strip ok"><div class="dot"></div><span id="sText2"></span></div>
+        <div class="stats-row" id="stats2"></div>
+        <div class="table-scroll">
+          <table id="tbl2"><thead></thead><tbody></tbody></table>
+          <div class="more-rows" id="more2" style="display:none;"></div>
+        </div>
+        <div class="legend">
+          <span><span class="legend-dot" style="background:#2563eb;"></span> Converted DMS value</span>
+          <span><span class="legend-dot" style="background:#94a3b8;"></span> Original decimal</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="dl(2)">⬇ Download Converted Excel</button>
+          <button class="btn btn-ghost" onclick="rst(2)">Upload Another File</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ── Tab switching ──────────────────────────────────────────────
+function switchTab(n) {
+  [1,2].forEach(i => {
+    document.getElementById('tab'+i).classList.toggle('active', i===n);
+    document.getElementById('tabBtn'+i).classList.toggle('active', i===n);
+  });
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ── Conversion helpers ─────────────────────────────────────────
+function isDms(val) {
+  return /^\-?\d+\-\d+\-[\d.]+$/.test(String(val).trim());
+}
+function isDecimal(val) {
+  const s = String(val).trim();
+  return !isDms(s) && s !== '' && !isNaN(parseFloat(s));
+}
+
+function dmsToDecimal(val) {
+  const parts = String(val).trim().split('-');
+  if (parts.length < 2) return null;
+  const deg = parseFloat(parts[0]);
+  const min = parseFloat(parts[1]) || 0;
+  const sec = parseFloat(parts[2]) || 0;
+  if (isNaN(deg)) return null;
+  const abs = Math.abs(deg) + min/60 + sec/3600;
+  return parseFloat((deg < 0 ? -abs : abs).toFixed(6));
+}
+
+function decimalToDms(val) {
+  const n = parseFloat(val);
+  if (isNaN(n)) return null;
+  const sign = n < 0 ? -1 : 1;
+  const abs = Math.abs(n);
+  const deg = Math.floor(abs);
+  const minFull = (abs - deg) * 60;
+  const min = Math.floor(minFull);
+  const sec = ((minFull - min) * 60).toFixed(1);
+  return (sign < 0 ? '-' : '') + deg + '-' + min + '-' + sec;
+}
+
+// ── File reading ───────────────────────────────────────────────
+function readXlsx(file, cb) {
+  const r = new FileReader();
+  r.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'binary'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      cb(null, XLSX.utils.sheet_to_json(ws, {header:1, defval:''}));
+    } catch(err) { cb(err); }
+  };
+  r.readAsBinaryString(file);
+}
+
+// ── State ──────────────────────────────────────────────────────
+const state = {
+  1: {header:[], rows:[], fileName:''},
+  2: {header:[], rows:[], fileName:''}
+};
+
+// ── Setup dropzones ────────────────────────────────────────────
+[1,2].forEach(n => {
+  const dz = document.getElementById('dz'+n);
+  const fi = document.getElementById('fi'+n);
+  dz.addEventListener('click', () => fi.click());
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); if(e.dataTransfer.files[0]) process(n, e.dataTransfer.files[0]); });
+  fi.addEventListener('change', () => { if(fi.files[0]) process(n, fi.files[0]); });
+});
+
+// ── Process ────────────────────────────────────────────────────
+function process(n, file) {
+  state[n].fileName = file.name;
+  document.getElementById('fnText'+n).textContent = file.name;
+  document.getElementById('fnBar'+n).style.display = 'flex';
+
+  readXlsx(file, (err, rows) => {
+    if (err) { showErr(n, 'Could not read file: ' + err.message); return; }
+    if (rows.length < 2) { showErr(n, 'File is empty or has no data rows.'); return; }
+
+    state[n].header = rows[0];
+    const data = rows.slice(1);
+    state[n].rows = [];
+
+    let converted=0, skipped=0, already=0;
+    const isTab1 = n === 1;
+
+    data.forEach(row => {
+      const nr = [...row];
+      [3,4].forEach(i => {
+        const v = row[i];
+        if (isTab1) {
+          if (isDms(v))          { const d = dmsToDecimal(v); if(d!==null){nr[i]=d;converted++;}else skipped++; }
+          else if (isDecimal(v)) { already++; }
+          else if (v!=='')       { skipped++; }
+        } else {
+          if (isDecimal(v))      { const d = decimalToDms(v); if(d!==null){nr[i]=d;converted++;}else skipped++; }
+          else if (isDms(v))     { already++; }
+          else if (v!=='')       { skipped++; }
+        }
+      });
+      state[n].rows.push({original:row, converted:nr});
+    });
+
+    renderResults(n, data.length, converted, skipped, already, isTab1);
+  });
+}
+
+function renderResults(n, total, converted, skipped, already, isTab1) {
+  const hdr = state[n].header;
+  const colLat = hdr[3] || 'Latitude';
+  const colLng = hdr[4] || 'Longitude';
+  const tag = isTab1 ? 'decimal' : 'DMS';
+  const alreadyLabel = isTab1 ? 'Already decimal' : 'Already DMS';
+
+  document.getElementById('strip'+n).className = 'status-strip ok';
+  document.getElementById('sText'+n).textContent = `Successfully processed ${total} data rows — ${converted} coordinates converted.`;
+
+  document.getElementById('stats'+n).innerHTML =
+    `<div class="stat-box"><div class="stat-val">${total}</div><div class="stat-lbl">Total rows</div></div>
+     <div class="stat-box"><div class="stat-val" style="color:var(--blue-500)">${converted}</div><div class="stat-lbl">Converted</div></div>
+     <div class="stat-box"><div class="stat-val" style="color:var(--gray-400)">${already}</div><div class="stat-lbl">${alreadyLabel}</div></div>
+     <div class="stat-box"><div class="stat-val" style="color:var(--warning)">${skipped}</div><div class="stat-lbl">Skipped</div></div>`;
+
+  document.querySelector('#tbl'+n+' thead').innerHTML =
+    `<tr><th>No</th><th>Name of Water User</th><th>Location</th>
+     <th>${colLat} <span style="background:rgba(255,255,255,0.2);padding:1px 5px;border-radius:3px;font-size:10px;">${tag}</span></th>
+     <th>${colLng} <span style="background:rgba(255,255,255,0.2);padding:1px 5px;border-radius:3px;font-size:10px;">${tag}</span></th>
+     <th>Type</th><th>Remarks</th></tr>`;
+
+  const checkChanged = isTab1
+    ? v => isDms(String(v).trim())
+    : v => isDecimal(v);
+
+  const preview = state[n].rows.slice(0, 8);
+  document.querySelector('#tbl'+n+' tbody').innerHTML = preview.map(r => {
+    const o=r.original, c=r.converted;
+    const mkCell = i => checkChanged(o[i])
+      ? `<td><span class="col-changed">${c[i]??''}</span><br><span class="col-orig">${o[i]??''}</span></td>`
+      : `<td><span class="col-orig">${c[i]??''}</span></td>`;
+    return `<tr><td>${c[0]??''}</td><td>${c[1]??''}</td><td>${c[2]??''}</td>${mkCell(3)}${mkCell(4)}<td>${c[5]??''}</td><td>${c[6]??''}</td></tr>`;
+  }).join('');
+
+  const moreEl = document.getElementById('more'+n);
+  if (state[n].rows.length > 8) {
+    moreEl.style.display = 'block';
+    moreEl.textContent = `Showing 8 of ${state[n].rows.length} rows — download to see all`;
+  } else { moreEl.style.display = 'none'; }
+
+  const res = document.getElementById('result'+n);
+  res.style.display = 'block';
+  res.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function showErr(n, msg) {
+  document.getElementById('strip'+n).className = 'status-strip err';
+  document.getElementById('sText'+n).textContent = msg;
+  document.getElementById('stats'+n).innerHTML = '';
+  document.querySelector('#tbl'+n+' thead').innerHTML = '';
+  document.querySelector('#tbl'+n+' tbody').innerHTML = '';
+  document.getElementById('result'+n).style.display = 'block';
+}
+
+// ── Download ───────────────────────────────────────────────────
+function dl(n) {
+  if (!state[n].rows.length) return;
+  const suffix = n===1 ? '_decimal' : '_dms';
+  const allRows = [state[n].header, ...state[n].rows.map(r=>r.converted)];
+  const ws = XLSX.utils.aoa_to_sheet(allRows);
+  ws['!cols'] = allRows[0].map((_,ci) => ({
+    wch: Math.min(32, Math.max(10, ...allRows.map(r=>String(r[ci]??'').length)))
+  }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Converted');
+  XLSX.writeFile(wb, state[n].fileName.replace(/\.(xlsx|xls)$/i,'') + suffix + '.xlsx');
+}
+
+// ── Reset ──────────────────────────────────────────────────────
+function rst(n) {
+  state[n] = {header:[], rows:[], fileName:''};
+  document.getElementById('fi'+n).value = '';
+  document.getElementById('fnBar'+n).style.display = 'none';
+  document.getElementById('fnText'+n).textContent = '';
+  document.getElementById('result'+n).style.display = 'none';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+</script>
+</body>
+</html>
